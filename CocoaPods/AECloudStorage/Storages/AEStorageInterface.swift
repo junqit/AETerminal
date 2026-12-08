@@ -7,6 +7,14 @@
 
 import Foundation
 
+/// 存储初始化代理（storage 内部初始化完成后的回调，不含文件操作）
+public protocol StorageDelegate: AnyObject {
+
+    /// storage 内部初始化（鉴权）完成
+    /// - Parameter storage: 完成初始化的 storage
+    func storageDidFinishInitialization(_ storage: AEStorageInterface)
+}
+
 /// 存储接口（provider 协议；baseDir 沙盒，具体 storage 实现各操作）
 public protocol AEStorageInterface: AnyObject {
 
@@ -21,6 +29,9 @@ public protocol AEStorageInterface: AnyObject {
 
     /// 是否已加载（鉴权/初始化完成）
     var isLoaded: Bool { get }
+
+    /// 初始化代理（鉴权完成后回调）
+    var delegate: StorageDelegate? { get set }
 
     /// 首次鉴权/初始化校验（刷新 token、标记 isLoaded）
     /// - Returns: 是否鉴权成功
@@ -45,49 +56,6 @@ public protocol AEStorageInterface: AnyObject {
     /// - Returns: 文件节点列表
     func listFiles(remoteDir: String) async throws -> [AECloudFile]
 
-    /// 删除远端文件
-    func delete(remotePath: String) async throws -> [String: Any]
-
     /// 创建远端目录
     func mkdir(remotePath: String) async throws -> [String: Any]
-
-    /// 远端路径是否存在
-    func exists(remotePath: String) async throws -> Bool
-}
-
-// MARK: - 默认实现
-
-public extension AEStorageInterface {
-
-    /// 状态信息
-    func getStatus() -> [String: Any] {
-
-        return [
-            "uid": uid,
-            "name": name,
-            "baseDir": baseDir,
-            "loaded": isLoaded
-        ]
-    }
-
-    /// 解析路径（沙盒拼接）：相对路径拼接到 baseDir；绝对路径须在 baseDir 内；空/"/" 返回 baseDir
-    func resolvePath(_ remotePath: String) -> String {
-
-        let base = baseDir
-        let trimmed = remotePath.trimmingCharacters(in: .whitespaces)
-
-        if trimmed.isEmpty || trimmed == "/" {
-            return base
-        }
-
-        // 绝对路径：须在 baseDir 内
-        if trimmed.hasPrefix("/") {
-            if trimmed == base { return base }
-            if trimmed.hasPrefix(base + "/") { return trimmed }
-            return base + trimmed
-        }
-
-        // 相对路径：拼接到 baseDir
-        return base + "/" + trimmed
-    }
 }

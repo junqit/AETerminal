@@ -36,6 +36,9 @@ public final class AEBaiduStorage: AEStorageInterface, AEBDCredentialDelegate {
     public let credentialPath: URL
     public let credential: AEBDCredential
 
+    /// 初始化代理（鉴权完成后回调）
+    public weak var delegate: StorageDelegate?
+
     // MARK: - Init
 
     public init(appName: String, appKey: String, appSecret: String, credentialPath: URL) {
@@ -55,6 +58,7 @@ public final class AEBaiduStorage: AEStorageInterface, AEBDCredentialDelegate {
 
     func credentialOnValid(_ cred: AEBDCredential) {
         isLoaded = true
+        delegate?.storageDidFinishInitialization(self)
     }
 
     func credentialOnRefreshed(_ cred: AEBDCredential) {
@@ -66,6 +70,29 @@ public final class AEBaiduStorage: AEStorageInterface, AEBDCredentialDelegate {
         let ok = await credential.verify()
         isLoaded = ok || isLoaded
         return ok
+    }
+
+    // MARK: - Path Helper
+
+    /// 解析路径（沙盒拼接）：相对路径拼接到 baseDir；绝对路径须在 baseDir 内；空/"/" 返回 baseDir
+    private func resolvePath(_ remotePath: String) -> String {
+
+        let base = baseDir
+        let trimmed = remotePath.trimmingCharacters(in: .whitespaces)
+
+        if trimmed.isEmpty || trimmed == "/" {
+            return base
+        }
+
+        // 绝对路径：须在 baseDir 内
+        if trimmed.hasPrefix("/") {
+            if trimmed == base { return base }
+            if trimmed.hasPrefix(base + "/") { return trimmed }
+            return base + trimmed
+        }
+
+        // 相对路径：拼接到 baseDir
+        return base + "/" + trimmed
     }
 
     // MARK: - HTTP
